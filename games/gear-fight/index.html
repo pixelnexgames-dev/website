@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cog Heroes | Play free | PixelNex Games</title>
+<meta name="theme-color" content="#0c1a33"><link rel="icon" href="../../favicon.png">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#0c1a33;color:#f2f7ff;font:600 17px/1.4 system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+body{background:linear-gradient(#0c1a33,#123a6b 60%,#0d6f94)}
+html #box{position:fixed;inset:0;margin:auto;background:#081226;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+html #load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:#0c1a33;padding:24px;text-align:center}
+html #load img{width:112px;border-radius:24px}#bar{width:min(240px,60vw);height:12px;background:#ffffff26}#bar i{display:block;height:100%;width:0;background:#ff6d1f}
+html #back{position:fixed;z-index:3;top:calc(8px + env(safe-area-inset-top));left:8px;min-height:44px;padding:0 16px;display:flex;align-items:center;background:#0c1a33cc;color:#fff;text-decoration:none}
+html .small #back{display:none}.small #load #back2{display:inline}#back2{display:none;color:#7fe3f7}
+</style></head><body>
+<a id="back" href="../../play.html">Back to PixelNex</a>
+<div id="box"><canvas id="unity-canvas" tabindex="-1"></canvas><div id="load"><img src="../../assets/gear-fight-icon.webp" alt=""><div id="msg">Loading Cog Heroes</div><div id="bar"><i></i></div><a id="back2" href="../../play.html">Back to PixelNex</a></div></div>
+<script>
+/* Keeps the game in its phone shape on a computer, full screen on a phone. */
+const box = document.getElementById('box'), RATIO = 9 / 16;
+const fit = () => { const w = innerWidth, h = innerHeight, tall = w / h < .75; document.body.classList.toggle('small', tall); const bw = tall ? w : Math.min(w, h * RATIO); box.style.width = bw + 'px'; box.style.height = h + 'px'; };
+addEventListener('resize', fit); fit();
+
+/* ADS. AdMob is for apps only, so the website uses Google AdSense for games (Ad Placement API).
+   Put the approved publisher id here, for example 'ca-pub-1234567890123456'. While it is empty no ad is shown and rewards are given free. */
+const ADSENSE = '';
+window.adsbygoogle = window.adsbygoogle || [];
+const adBreak = o => adsbygoogle.push(o);
+if (ADSENSE) {
+  const s = document.createElement('script'); s.async = true; s.crossOrigin = 'anonymous'; s.dataset.adFrequencyHint = '60s';
+  s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + ADSENSE; s.onerror = () => { window.noAds = true; }; document.head.append(s);
+  adsbygoogle.push({ preloadAdBreaks: 'on', sound: 'on' });
+}
+window.pnxAd = (kind, done) => {
+  if (!ADSENSE || window.noAds) return setTimeout(() => done(true), 0);
+  let safe = setTimeout(() => done(true), 8000); const hold = () => clearTimeout(safe);
+  if (kind === 'reward') { let ok = null; adBreak({ type: 'reward', name: 'reward', beforeAd: hold, afterAd() {}, beforeReward(show) { hold(); show(); }, adDismissed() { ok = false; }, adViewed() { ok = true; }, adBreakDone() { hold(); done(ok !== false); } }); }
+  else adBreak({ type: 'next', name: 'level_done', beforeAd: hold, afterAd() {}, adBreakDone() { hold(); done(true); } });
+};
+
+/* The big files are stored in small parts and joined here. */
+const PARTS = [['data', 12], ['wasm', 3]], TOTAL = 48587595, V = 'b2a76ed1';
+const bar = document.querySelector('#bar i'), msg = t => { document.getElementById('msg').textContent = t; };
+let got = 0;
+const part = async (n, i, again = 2) => {
+  let mine = 0;
+  try {
+    const r = await fetch(`Build/${n}${i}.bin?v=${V}`); if (!r.ok) throw new Error(r.status);
+    const rd = r.body.getReader(), out = [];
+    for (;;) { const { done, value } = await rd.read(); if (done) break; out.push(value); mine += value.length; got += value.length; bar.style.width = Math.min(got / TOTAL, 1) * 85 + '%'; }
+    return new Blob(out);
+  } catch (e) { got -= mine; if (again) return part(n, i, again - 1); throw e; }
+};
+const whole = async (n, c) => URL.createObjectURL(new Blob(await Promise.all(Array.from({ length: c }, (_, i) => part(n, i)))));
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.append(s); });
+(async () => {
+  let d, w;
+  try { [d, w] = await Promise.all([...PARTS.map(p => whole(...p)), script('Build/gear-fight.loader.js?v=' + V)]); }
+  catch (e) { return msg('The game files did not load. Check your internet and open this page again.'); }
+  try {
+    window.game = await createUnityInstance(document.getElementById('unity-canvas'), {
+      dataUrl: d, codeUrl: w, frameworkUrl: 'Build/gear-fight.framework.js.unityweb?v=' + V, streamingAssetsUrl: '.',
+      companyName: "Pixelnex Games", productName: "Cog Heroes", productVersion: "1.0.5", cacheControl: () => 'no-store',
+      devicePixelRatio: Math.min(devicePixelRatio, 2), showBanner(m, t) { console.log(t, m); }
+    }, p => { bar.style.width = 85 + p * 15 + '%'; });
+    document.getElementById('load').remove(); URL.revokeObjectURL(d); URL.revokeObjectURL(w);
+  } catch (e) { console.error(e); msg('The game could not start in this browser. Try Chrome, or a newer phone.'); }
+})();
+</script></body></html>
